@@ -49,7 +49,7 @@ services:
       PORT: "8001"
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-dwms}:${POSTGRES_PASSWORD:-change-me-local-dev-only}@${LOCATIONS_POSTGRES_HOST:-locations-db}:5432/${POSTGRES_DB:-dwms}
       LOCATIONS_DB_SCHEMA: ${LOCATIONS_DB_SCHEMA:-locations}
-      MQTT_HOST: mosquitto
+      MQTT_HOST: ${MQTT_HOST:-mosquitto}
       MQTT_PORT: "${MQTT_PORT:-1883}"
       MQTT_USERNAME: ${MQTT_USERNAME:-}
       MQTT_PASSWORD: ${MQTT_PASSWORD:-}
@@ -76,10 +76,10 @@ services:
       ENVIRONMENT: ${ENVIRONMENT:-development}
       LOG_LEVEL: ${LOG_LEVEL:-debug}
       PORT: "8002"
-      REDIS_HOST: redis
+      REDIS_HOST: ${REDIS_HOST:-redis}
       REDIS_PORT: "${REDIS_PORT:-6379}"
       REDIS_DB: ${REDIS_DB:-0}
-      REDIS_URL: redis://redis:6379/${REDIS_DB:-0}
+      REDIS_URL: redis://${REDIS_HOST:-redis}:${REDIS_PORT:-6379}/${REDIS_DB:-0}
       MAP_CACHE_TTL_SECONDS: ${MAP_CACHE_TTL_SECONDS:-15}
       PALETTE_CONFIG_PATH: ${PALETTE_CONFIG_PATH:-/app/style/palette.json}
       MAP_TILE_SOURCE_URL: ${MAP_TILE_SOURCE_URL:-http://localhost:8085/tiles/{z}/{x}/{y}.pbf}
@@ -131,10 +131,10 @@ services:
       NODE_ENV: ${ENVIRONMENT:-development}
       LOG_LEVEL: ${LOG_LEVEL:-debug}
       PORT: "8004"
-      REDIS_HOST: redis
+      REDIS_HOST: ${REDIS_HOST:-redis}
       REDIS_PORT: "${REDIS_PORT:-6379}"
       REDIS_DB: ${REDIS_DB:-0}
-      REDIS_URL: redis://redis:6379/${REDIS_DB:-0}
+      REDIS_URL: redis://${REDIS_HOST:-redis}:${REDIS_PORT:-6379}/${REDIS_DB:-0}
     ports:
       - "${REALTIME_PORT:-8081}:8004"
     depends_on:
@@ -163,7 +163,7 @@ services:
       SMTP_FROM: ${SMTP_FROM:-dwms@example.org}
       SMS_PROVIDER: ${SMS_PROVIDER:-console}
       SMS_API_KEY: ${SMS_API_KEY:-}
-      REDIS_URL: redis://redis:6379/${REDIS_DB:-0}
+      REDIS_URL: redis://${REDIS_HOST:-redis}:${REDIS_PORT:-6379}/${REDIS_DB:-0}
     depends_on:
       redis:
         condition: service_healthy
