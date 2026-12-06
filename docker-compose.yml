@@ -10,8 +10,12 @@ services:
       NODE_ENV: ${ENVIRONMENT:-development}
       LOG_LEVEL: ${LOG_LEVEL:-debug}
       PORT: "8080"
-      JWT_SECRET: ${JWT_SECRET:-change-me-generate-with-openssl-rand-hex-32}
-      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-RS256}
+      JWT_PRIVATE_KEY_PATH: ${JWT_PRIVATE_KEY_PATH:-/run/secrets/jwt_private.pem}
+      JWT_PUBLIC_KEY_PATH: ${JWT_PUBLIC_KEY_PATH:-/run/secrets/jwt_public.pem}
+      JWT_KEY_ID: ${JWT_KEY_ID:-dwms-auth-key-1}
+      JWT_ISSUER: ${JWT_ISSUER:-dwms-auth-service}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-dwms-microservices}
       JWT_ACCESS_TOKEN_TTL_MINUTES: ${JWT_ACCESS_TOKEN_TTL_MINUTES:-60}
       JWT_REFRESH_TOKEN_TTL_DAYS: ${JWT_REFRESH_TOKEN_TTL_DAYS:-7}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:3001}
@@ -49,6 +53,7 @@ services:
       PORT: "8001"
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-dwms}:${POSTGRES_PASSWORD:-change-me-local-dev-only}@${LOCATIONS_POSTGRES_HOST:-locations-db}:5432/${POSTGRES_DB:-dwms}
       LOCATIONS_DB_SCHEMA: ${LOCATIONS_DB_SCHEMA:-locations}
+      AUTH_JWKS_URL: ${AUTH_JWKS_URL:-http://gateway:8080/.well-known/jwks.json}
       MQTT_HOST: ${MQTT_HOST:-mosquitto}
       MQTT_PORT: "${MQTT_PORT:-1883}"
       MQTT_USERNAME: ${MQTT_USERNAME:-}
@@ -117,6 +122,27 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/healthz')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    networks: [dwms]
+    restart: unless-stopped
+
+  analytics:
+    image: ${ANALYTICS_IMAGE:-dwms/analytics:local}
+    profiles: [application]
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-debug}
+      PORT: "8006"
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-dwms}:${POSTGRES_PASSWORD:-change-me-local-dev-only}@${ANALYTICS_POSTGRES_HOST:-analytics-db}:5432/${POSTGRES_DB:-dwms}
+      ANALYTICS_DB_SCHEMA: ${ANALYTICS_DB_SCHEMA:-analytics}
+    depends_on:
+      analytics-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8006/healthz')"]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -204,6 +230,23 @@ services:
     networks: [dwms]
     restart: unless-stopped
 
+  analytics-db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-dwms}
+      POSTGRES_USER: ${POSTGRES_USER:-dwms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local-dev-only}
+    volumes:
+      - analytics-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U '$$POSTGRES_USER' -d '$$POSTGRES_DB'"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks: [dwms]
+    restart: unless-stopped
+
   redis:
     image: redis:7.4-alpine
     command: ["redis-server", "--appendonly", "yes"]
@@ -235,6 +278,7 @@ services:
 volumes:
   locations-db-data:
   requests-db-data:
+  analytics-db-data:
   redis-data:
   mosquitto-data:
   mosquitto-log:
