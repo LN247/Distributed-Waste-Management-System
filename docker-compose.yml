@@ -138,6 +138,7 @@ services:
       PORT: "8006"
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-dwms}:${POSTGRES_PASSWORD:-change-me-local-dev-only}@${ANALYTICS_POSTGRES_HOST:-analytics-db}:5432/${POSTGRES_DB:-dwms}
       ANALYTICS_DB_SCHEMA: ${ANALYTICS_DB_SCHEMA:-analytics}
+      AUTH_JWKS_URL: ${AUTH_JWKS_URL:-http://gateway:8080/.well-known/jwks.json}
     depends_on:
       analytics-db:
         condition: service_healthy
@@ -147,6 +148,25 @@ services:
       timeout: 3s
       retries: 5
       start_period: 15s
+    networks: [dwms]
+    restart: unless-stopped
+
+  analytics-poller:
+    image: ${ANALYTICS_IMAGE:-dwms/analytics:local}
+    profiles: [application]
+    command: ["sh", "-c", "alembic upgrade head && exec python -m app.poller"]
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-debug}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-dwms}:${POSTGRES_PASSWORD:-change-me-local-dev-only}@${ANALYTICS_POSTGRES_HOST:-analytics-db}:5432/${POSTGRES_DB:-dwms}
+      ANALYTICS_DB_SCHEMA: ${ANALYTICS_DB_SCHEMA:-analytics}
+      LOCATIONS_SERVICE_URL: ${LOCATIONS_SERVICE_URL:-http://locations:8001}
+      LOCATIONS_TOKEN: ${ANALYTICS_LOCATIONS_TOKEN:-}
+    depends_on:
+      analytics-db:
+        condition: service_healthy
+    healthcheck:
+      disable: true
     networks: [dwms]
     restart: unless-stopped
 
